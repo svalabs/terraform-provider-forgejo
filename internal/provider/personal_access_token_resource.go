@@ -17,7 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
-	"codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v3"
+	"codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v4"
 )
 
 // Ensure the implementation satisfies the expected interfaces.
@@ -32,7 +32,7 @@ type personalAccessTokenResource struct {
 }
 
 // personalAccessTokenResourceModel maps the resource schema data.
-// https://pkg.go.dev/codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v3#AccessToken
+// https://pkg.go.dev/codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v4#AccessToken
 type personalAccessTokenResourceModel struct {
 	User           types.String `tfsdk:"user"`
 	ID             types.Int64  `tfsdk:"id"`
@@ -357,7 +357,8 @@ func (r *personalAccessTokenResource) Delete(ctx context.Context, req resource.D
 	})
 
 	// Use Forgejo client to delete existing personal access token
-	res, err := r.client.DeleteAccessToken(
+	res, err := r.client.DeleteAccessTokenByID(
+		ctx,
 		data.User.ValueString(),
 		data.ID.ValueInt64(),
 	)
@@ -366,7 +367,9 @@ func (r *personalAccessTokenResource) Delete(ctx context.Context, req resource.D
 	}
 
 	var msg string
-	if res == nil {
+	// The SDK returns a zero-value Response (nil embedded *http.Response) on
+	// transport errors, so check the embedded pointer instead of res itself.
+	if res.Response == nil {
 		msg = fmt.Sprintf("Unknown error with nil response: %s", err)
 	} else {
 		tflog.Error(ctx, "Error", map[string]any{
