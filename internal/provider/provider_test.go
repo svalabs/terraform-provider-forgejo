@@ -4,12 +4,12 @@ import (
 	"os"
 	"testing"
 
-	"codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v3"
-
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 
 	"github.com/svalabs/terraform-provider-forgejo/internal/provider"
+
+	"codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v3"
 )
 
 const (
@@ -66,11 +66,14 @@ func testAccPreCheck(t *testing.T) {
 // testAccSkipUnlessServerVersion skips acceptance tests on unsupported servers.
 func testAccSkipUnlessServerVersion(t *testing.T, constraint string) {
 	t.Helper()
+
 	client, err := forgejo.NewClient(forgejoTestHost, forgejo.SetToken(os.Getenv("FORGEJO_API_TOKEN")))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := client.CheckServerVersionConstraint(constraint); err != nil {
+
+	err = client.CheckServerVersionConstraint(constraint)
+	if err != nil {
 		t.Skipf("Forgejo server version does not satisfy %s: %s", constraint, err)
 	}
 }
