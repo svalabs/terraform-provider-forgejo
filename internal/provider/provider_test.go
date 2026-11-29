@@ -7,9 +7,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 
-	"github.com/svalabs/terraform-provider-forgejo/internal/provider"
+	"codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v4"
 
-	"codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v3"
+	"github.com/svalabs/terraform-provider-forgejo/internal/provider"
 )
 
 const (
