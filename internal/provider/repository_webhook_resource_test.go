@@ -194,6 +194,31 @@ resource "forgejo_repository_webhook" "test" {
 	})
 }
 
+// testAccRepositoryWebhookStateChecks returns state checks asserting all
+// attributes of a repository webhook with the default test configuration.
+func testAccRepositoryWebhookStateChecks(resourceName, url string, events ...string) []statecheck.StateCheck {
+	eventChecks := make([]knownvalue.Check, 0, len(events))
+	for _, event := range events {
+		eventChecks = append(eventChecks, knownvalue.StringExact(event))
+	}
+
+	return []statecheck.StateCheck{
+		statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("created_at"), knownvalue.NotNull()),
+		statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("updated_at"), knownvalue.NotNull()),
+		statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("webhook_id"), knownvalue.NotNull()),
+		statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("active"), knownvalue.Bool(false)),
+		statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("repository_id"), knownvalue.NotNull()),
+		statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("branch_filter"), knownvalue.StringExact("")),
+		statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("authorization_header"), knownvalue.Null()),
+		statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("type"), knownvalue.StringExact("forgejo")),
+		statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("events"), knownvalue.SetExact(eventChecks)),
+		statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("config"), knownvalue.MapExact(map[string]knownvalue.Check{
+			"content_type": knownvalue.StringExact("json"),
+			"url":          knownvalue.StringExact(url),
+		})),
+	}
+}
+
 // Package events require replacement on supported Forgejo versions, including 15.
 func TestAccRepositoryWebhookResourcePackageEventReplacement(t *testing.T) {
 	config := func(events string) string {
@@ -212,25 +237,40 @@ resource "forgejo_repository_webhook" "package_events" {
 }
 `, events)
 	}
+	stateChecks := func(events ...string) []statecheck.StateCheck {
+		return testAccRepositoryWebhookStateChecks(
+			"forgejo_repository_webhook.package_events",
+			"http://example.com/package-events",
+			events...,
+		)
+	}
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
-			{Config: config(`["push"]`)},
+			// Create and Read testing
+			{
+				Config:            config(`["push"]`),
+				ConfigStateChecks: stateChecks("push"),
+			},
+			// Recreate and Read testing (package event added)
 			{
 				Config: config(`["push", "package"]`),
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
 					plancheck.ExpectResourceAction("forgejo_repository_webhook.package_events", plancheck.ResourceActionReplace),
 				}},
-				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue("forgejo_repository_webhook.package_events", tfjsonpath.New("events"), knownvalue.SetExact([]knownvalue.Check{knownvalue.StringExact("push"), knownvalue.StringExact("package")})),
-				},
+				ConfigStateChecks: stateChecks(
+					"push",
+					"package",
+				),
 			},
+			// Recreate and Read testing (package event removed)
 			{
 				Config: config(`["push"]`),
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
 					plancheck.ExpectResourceAction("forgejo_repository_webhook.package_events", plancheck.ResourceActionReplace),
 				}},
+				ConfigStateChecks: stateChecks("push"),
 			},
 		},
 	})
@@ -255,26 +295,11 @@ resource "forgejo_repository_webhook" "workflow_events" {
 `, events)
 	}
 	stateChecks := func(events ...string) []statecheck.StateCheck {
-		eventChecks := make([]knownvalue.Check, 0, len(events))
-		for _, event := range events {
-			eventChecks = append(eventChecks, knownvalue.StringExact(event))
-		}
-
-		return []statecheck.StateCheck{
-			statecheck.ExpectKnownValue("forgejo_repository_webhook.workflow_events", tfjsonpath.New("created_at"), knownvalue.NotNull()),
-			statecheck.ExpectKnownValue("forgejo_repository_webhook.workflow_events", tfjsonpath.New("updated_at"), knownvalue.NotNull()),
-			statecheck.ExpectKnownValue("forgejo_repository_webhook.workflow_events", tfjsonpath.New("webhook_id"), knownvalue.NotNull()),
-			statecheck.ExpectKnownValue("forgejo_repository_webhook.workflow_events", tfjsonpath.New("active"), knownvalue.Bool(false)),
-			statecheck.ExpectKnownValue("forgejo_repository_webhook.workflow_events", tfjsonpath.New("repository_id"), knownvalue.NotNull()),
-			statecheck.ExpectKnownValue("forgejo_repository_webhook.workflow_events", tfjsonpath.New("branch_filter"), knownvalue.StringExact("")),
-			statecheck.ExpectKnownValue("forgejo_repository_webhook.workflow_events", tfjsonpath.New("authorization_header"), knownvalue.Null()),
-			statecheck.ExpectKnownValue("forgejo_repository_webhook.workflow_events", tfjsonpath.New("type"), knownvalue.StringExact("forgejo")),
-			statecheck.ExpectKnownValue("forgejo_repository_webhook.workflow_events", tfjsonpath.New("events"), knownvalue.SetExact(eventChecks)),
-			statecheck.ExpectKnownValue("forgejo_repository_webhook.workflow_events", tfjsonpath.New("config"), knownvalue.MapExact(map[string]knownvalue.Check{
-				"content_type": knownvalue.StringExact("json"),
-				"url":          knownvalue.StringExact("http://example.com/workflow-events"),
-			})),
-		}
+		return testAccRepositoryWebhookStateChecks(
+			"forgejo_repository_webhook.workflow_events",
+			"http://example.com/workflow-events",
+			events...,
+		)
 	}
 	resource.Test(t, resource.TestCase{
 		PreCheck: func() {
@@ -330,7 +355,11 @@ resource "forgejo_repository_webhook" "workflow_events" {
 						plancheck.ExpectResourceAction("forgejo_repository_webhook.workflow_events", plancheck.ResourceActionReplace),
 					},
 				},
-				ConfigStateChecks: stateChecks("push", "workflow_job_failure", "workflow_run_failure"),
+				ConfigStateChecks: stateChecks(
+					"push",
+					"workflow_job_failure",
+					"workflow_run_failure",
+				),
 			},
 			// Update and Read testing (workflow events unchanged, push replaced by create)
 			{
@@ -340,7 +369,11 @@ resource "forgejo_repository_webhook" "workflow_events" {
 						plancheck.ExpectResourceAction("forgejo_repository_webhook.workflow_events", plancheck.ResourceActionUpdate),
 					},
 				},
-				ConfigStateChecks: stateChecks("create", "workflow_job_failure", "workflow_run_failure"),
+				ConfigStateChecks: stateChecks(
+					"create",
+					"workflow_job_failure",
+					"workflow_run_failure",
+				),
 			},
 			// Recreate and Read testing (last workflow events removed)
 			{
