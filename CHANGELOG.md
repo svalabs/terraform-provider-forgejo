@@ -1,8 +1,18 @@
 ## Unreleased
 
+FEATURES:
+
+- Add `forgejo_team_repository` to manage individual team-to-repository assignments, with import using `org/team/repo`
+
 ENHANCEMENTS:
 
+- `forgejo_organization`: Add import by organization name; keep the unreadable create-only `repo_admin_change_team_access` attribute null after import
+- `forgejo_team_member`: Add import using `team_id/username` and a computed composite string `id` for stable bridged resource identity
 - `forgejo_repository_webhook`: Support the Forgejo 17 `workflow_run_*` and `workflow_job_*` events and the `packagist` and `wechatwork` webhook types; changing `package`, `action_run_*` or `workflow_*` events now forces a new resource, because the Forgejo API does not update these events in place
+
+BUG FIXES:
+
+- Paginate name-based team lookups and distinguish absent organizations and memberships from failed reads without discarding state on permission errors
 
 DEPENDENCIES:
 
