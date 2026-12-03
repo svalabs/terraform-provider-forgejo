@@ -367,6 +367,8 @@ func (r *personalAccessTokenResource) Delete(ctx context.Context, req resource.D
 	}
 
 	var msg string
+	// The SDK returns a zero-value Response (nil embedded *http.Response) on
+	// transport errors, so check the embedded pointer instead of res itself.
 	if res.Response == nil {
 		msg = fmt.Sprintf("Unknown error with nil response: %s", err)
 	} else {
