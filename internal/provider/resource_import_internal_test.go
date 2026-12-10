@@ -59,7 +59,10 @@ func TestImportRejectsMalformedIdentifiersBeforeHTTP(t *testing.T) {
 		ids  []string
 	}{
 		{"organization", &organizationResource{client: client}, []string{"", " ", "org/team", "/org"}},
-		{"membership", &teamMemberResource{client: client}, []string{"", "alice", "/alice", "42/", "42/ ", "42/alice/extra", "zero/alice", "0/alice", "-1/alice", "9223372036854775808/alice"}},
+		{"membership", &teamMemberResource{client: client}, []string{
+			"", "alice", "/alice", "42/", "42/ ", "zero/alice", "0/alice", "-1/alice", "9223372036854775808/alice",
+			"/team/alice", "org//alice", "org/ /alice", "org/team/", "org/team/ ", "org/team/alice/extra",
+		}},
 		{"assignment", &teamRepositoryResource{client: client}, []string{"", "org/team", "/team/repo", "org//repo", "org/team/", "org/ /repo", "org/team/repo/extra"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -76,6 +79,7 @@ func TestImportRejectsMalformedIdentifiersBeforeHTTP(t *testing.T) {
 }
 
 func TestOrganizationAndMembershipImportAreReadOnly(t *testing.T) {
+	teamPages := 0
 	client := importTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			t.Errorf("import mutated the server: %s %s", r.Method, r.URL)
@@ -87,6 +91,17 @@ func TestOrganizationAndMembershipImportAreReadOnly(t *testing.T) {
 		switch r.URL.Path {
 		case "/api/v1/orgs/acme":
 			fmt.Fprint(w, `{"id":7,"username":"acme","full_name":"Acme","description":"Existing profile","website":"https://example.org","location":"Earth","visibility":"private"}`)
+		case "/api/v1/orgs/acme/teams":
+			teamPages++
+			switch r.URL.Query().Get("page") {
+			case "1":
+				fmt.Fprint(w, `[{"id":1,"name":"other"}]`)
+			case "2":
+				fmt.Fprint(w, `[{"id":42,"name":"developers"}]`)
+			default:
+				t.Errorf("unexpected team page: %s", r.URL)
+				http.NotFound(w, r)
+			}
 		case "/api/v1/teams/42/members/alice":
 			fmt.Fprint(w, `{"id":8,"login":"alice"}`)
 		default:
@@ -110,9 +125,13 @@ func TestOrganizationAndMembershipImportAreReadOnly(t *testing.T) {
 		t.Fatal("import invented the unreadable organization setting")
 	}
 
-	member := importTestResource(t, &teamMemberResource{client: client}, "42/alice")
+	membershipResource := &teamMemberResource{client: client}
+	member := importTestResource(t, membershipResource, "42/alice")
 	if member.Diagnostics.HasError() {
 		t.Fatal(member.Diagnostics)
+	}
+	if teamPages != 0 {
+		t.Fatal("numeric membership import listed organization teams")
 	}
 	var membership teamMemberResourceModel
 	if diags := member.State.Get(t.Context(), &membership); diags.HasError() {
@@ -120,6 +139,14 @@ func TestOrganizationAndMembershipImportAreReadOnly(t *testing.T) {
 	}
 	if membership.ID.ValueString() != "42/alice" || membership.TeamID.ValueInt64() != 42 || membership.User.ValueString() != "alice" {
 		t.Fatalf("unexpected imported membership: %+v", membership)
+	}
+
+	named := importTestResource(t, membershipResource, "acme/developers/alice")
+	if named.Diagnostics.HasError() {
+		t.Fatal(named.Diagnostics)
+	}
+	if teamPages != 2 || !named.State.Raw.Equal(member.State.Raw) {
+		t.Fatalf("expected the same imported membership after reading two team pages, got %s after %d pages", named.State.Raw, teamPages)
 	}
 }
 
@@ -215,9 +242,11 @@ func TestImportFailsForMissingAndForbiddenRelationships(t *testing.T) {
 				t.Fatal("import adopted an absent or unreadable assignment")
 			}
 			if status != 200 {
-				membership := importTestResource(t, &teamMemberResource{client: client}, "42/alice")
-				if !membership.Diagnostics.HasError() {
-					t.Fatal("import adopted an absent or unreadable membership")
+				for _, id := range []string{"42/alice", "acme/developers/alice"} {
+					membership := importTestResource(t, &teamMemberResource{client: client}, id)
+					if !membership.Diagnostics.HasError() {
+						t.Fatalf("import of %q adopted an absent or unreadable membership", id)
+					}
 				}
 				org := importTestResource(t, &organizationResource{client: client}, "acme")
 				if !org.Diagnostics.HasError() {
@@ -305,9 +334,9 @@ func TestPaginationExhaustionAndLaterPageFailures(t *testing.T) {
 					}
 				})
 				if endpoint == "teams" {
-					team, diags := getOrgTeamByName(t.Context(), client, "acme", "developers")
-					if team != nil || !diags.HasError() {
-						t.Fatal("expected team lookup error")
+					resp := importTestResource(t, &teamMemberResource{client: client}, "acme/developers/alice")
+					if !resp.Diagnostics.HasError() || !resp.State.Raw.IsNull() {
+						t.Fatal("membership import did not fail without state after an unsuccessful team lookup")
 					}
 				} else {
 					r := &teamRepositoryResource{client: client}

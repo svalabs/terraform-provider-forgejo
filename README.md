@@ -204,10 +204,11 @@ Each resource defines its own import identifier, which uniquely identifies the r
 | `forgejo_user`               | `<<<login>>>`                                       |
 | `forgejo_team`               | `<<<org_name>>>/<<<team_name>>>`                    |
 | `forgejo_organization`       | `<<<org_name>>>`                                    |
-| `forgejo_team_member`        | `<<<team_id>>>/<<<username>>>`                      |
+| `forgejo_team_member`        | `<<<org_name>>>/<<<team_name>>>/<<<username>>>`      |
 | `forgejo_team_repository`    | `<<<org_name>>>/<<<team_name>>>/<<<repo_name>>>`    |
 
-Refer to the `examples/` directory for more import examples.
+Team memberships can also be imported using `team_id/username`. Refer to the
+`examples/` directory for more import examples.
 
 Import and refresh only read Forgejo configuration. Match the resource configuration
 to the existing server before applying. For imported organizations, omit the

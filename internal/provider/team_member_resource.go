@@ -201,28 +201,43 @@ func (r *teamMemberResource) ImportState(ctx context.Context, req resource.Impor
 	defer un(trace(ctx, "Import team member resource"))
 
 	parts := strings.Split(req.ID, "/")
-	if len(parts) != 2 || strings.TrimSpace(parts[1]) == "" {
-		resp.Diagnostics.AddError("Unable to parse import identifier", "Expected import identifier with format: 'team_id/username'.")
-
-		return
-	}
-	teamID, err := strconv.ParseInt(parts[0], 10, 64)
-	if err != nil || teamID <= 0 {
-		resp.Diagnostics.AddError("Unable to parse import identifier", "team_id must be a positive integer in 'team_id/username'.")
+	if len(parts) < 2 || len(parts) > 3 ||
+		strings.TrimSpace(parts[0]) == "" || strings.TrimSpace(parts[1]) == "" ||
+		(len(parts) == 3 && strings.TrimSpace(parts[2]) == "") {
+		resp.Diagnostics.AddError("Unable to parse import identifier", "Expected 'org/team/username' or 'team_id/username' with no empty segments.")
 
 		return
 	}
 
-	_, diags := checkTeamMember(ctx, r.client, teamID, parts[1])
+	username := parts[len(parts)-1]
+	var teamID int64
+	if len(parts) == 3 {
+		team, diags := getOrgTeamByName(ctx, r.client, parts[0], parts[1])
+		resp.Diagnostics.Append(diags...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		teamID = team.ID
+	} else {
+		id, err := strconv.ParseInt(parts[0], 10, 64)
+		if err != nil || id <= 0 {
+			resp.Diagnostics.AddError("Unable to parse import identifier", "team_id must be a positive integer in 'team_id/username'.")
+
+			return
+		}
+		teamID = id
+	}
+
+	_, diags := checkTeamMember(ctx, r.client, teamID, username)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &teamMemberResourceModel{
-		ID:     types.StringValue(teamMemberID(teamID, parts[1])),
+		ID:     types.StringValue(teamMemberID(teamID, username)),
 		TeamID: types.Int64Value(teamID),
-		User:   types.StringValue(parts[1]),
+		User:   types.StringValue(username),
 	})...)
 }
 

@@ -146,12 +146,10 @@ resource "forgejo_team_member" "test" {
 		Steps: []resource.TestStep{
 			{Config: importProviderConfig},
 			{
-				Config:       config,
-				ResourceName: "forgejo_team_member.test",
-				ImportState:  true,
-				ImportStateIdFunc: func(*terraform.State) (string, error) {
-					return fmt.Sprintf("%d/%s", team.ID, forgejoTestUser), nil
-				},
+				Config:             config,
+				ResourceName:       "forgejo_team_member.test",
+				ImportState:        true,
+				ImportStateId:      "membership_import_org/developers/" + forgejoTestUser,
 				ImportStatePersist: true,
 				ImportStateCheck: func(states []*terraform.InstanceState) error {
 					if len(states) != 1 || states[0].Attributes["id"] != fmt.Sprintf("%d/%s", team.ID, forgejoTestUser) || states[0].Attributes["team_id"] != fmt.Sprint(team.ID) || states[0].Attributes["user"] != forgejoTestUser {
