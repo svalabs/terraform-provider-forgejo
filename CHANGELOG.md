@@ -1,12 +1,25 @@
-## Unreleased
+## 1.7.1 (December 23, 2026)
 
 ENHANCEMENTS:
 
-- `forgejo_repository_webhook`: Support the Forgejo 17 `workflow_run_*` and `workflow_job_*` events and the `packagist` and `wechatwork` webhook types; changing `package`, `action_run_*` or `workflow_*` events now forces a new resource, because the Forgejo API does not update these events in place
+- `forgejo_repository_webhook`: Support Forgejo 17 `workflow_run_*` and `workflow_job_*` events and `packagist` and `wechatwork` webhook types; changing `package`, `action_run_*` or `workflow_*` events now forces a new resource, because the Forgejo API does not update these events in place
+
+BUG FIXES:
+
+- `forgejo_personal_access_token`: Fix nil pointer panic when deleting a token whose API request fails at the transport level without an HTTP response
 
 DEPENDENCIES:
 
-- Add Forgejo 17 to the CI acceptance test matrix and run the OpenTofu jobs with the OpenTofu CLI instead of a downloaded Terraform CLI
+- Bump actions/setup-go from 7.0.0 to 7.1.0
+- Bump codeberg.org/mvdkleijn/forgejo-sdk from 3.0.0 to 4.0.0
+- Bump crazy-max/ghaction-import-gpg from 7.0.0 to 7.1.0
+- Bump github/codeql-action from 4.38.3 to 4.39.7
+- Bump goreleaser/goreleaser-action from 7.2.3 to 7.3.0
+- Add Forgejo 17 to CI acceptance test matrix and run OpenTofu jobs with the OpenTofu CLI instead of a downloaded Terraform CLI
+
+NEW CONTRIBUTORS 🎉:
+
+- [@JoelleJS](https://github.com/JoelleJS) — [#235: Bump codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v3 to codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v4](https://github.com/svalabs/terraform-provider-forgejo/pull/235)
 
 ## 1.7.0 (October 15, 2026)
 
@@ -31,9 +44,9 @@ DEPENDENCIES:
 
 NEW CONTRIBUTORS 🎉:
 
-- [@brennanneoh](https://github.com/brennanneoh) — [#209: fix(repository): remove static default from clone_addr](https://github.com/svalabs/terraform-provider-forgejo/pull/209)
-- [@ChBLA](https://github.com/ChBLA) — [#211: feat(provider): expose public constructor](https://github.com/svalabs/terraform-provider-forgejo/pull/211)
-- [@vitaliytv](https://github.com/vitaliytv) — [#213: feat(action-secret): add write-only data_wo argument](https://github.com/svalabs/terraform-provider-forgejo/pull/213)
+- [@brennanneoh](https://github.com/brennanneoh) — [#209: Remove static default from clone_addr](https://github.com/svalabs/terraform-provider-forgejo/pull/209)
+- [@ChBLA](https://github.com/ChBLA) — [#211: Expose public constructor](https://github.com/svalabs/terraform-provider-forgejo/pull/211)
+- [@vitaliytv](https://github.com/vitaliytv) — [#213: Add write-only data_wo argument](https://github.com/svalabs/terraform-provider-forgejo/pull/213)
 
 ## 1.6.1 (September 18, 2026)
 
@@ -122,7 +135,7 @@ ENHANCEMENTS:
 BUG FIXES:
 
 - `forgejo_branch_protection`: Change whitelist attributes from List to Set (fixes [#148](https://github.com/svalabs/terraform-provider-forgejo/issues/148))
-- `forgejo_branch_protection`: Default `branch_filter` to empty (non-null) string
+- `forgejo_repository_webhook`: Default `branch_filter` to empty (non-null) string
 - `forgejo_repository`: Obfuscate `auth_token` in log output
 - `forgejo_user`: Initialize `password` as null value during import
 
@@ -154,7 +167,7 @@ BUG FIXES:
 - `forgejo_branch_protection`: Correctly represent empty (non-null) lists
 - `forgejo_repository_action_secret`: Fix duplicate word in error message
 - `forgejo_repository`: Mark `issue_labels` as create-only attribute
-- `forgejo_ssh_key`: URLs may change outside of Terraform, so don't use state for unknown values
+- `forgejo_repository`, `forgejo_ssh_key`: URLs may change outside of Terraform, so don't use state for unknown values
 - `forgejo_team`, `forgejo_organization_action_secret`, `forgejo_organization_action_variable`: Represent organization ID as zero (non-null) value if organization name was defined
 
 DOCUMENTATION:
@@ -208,7 +221,7 @@ NEW CONTRIBUTORS 🎉:
 
 BUG FIXES:
 
-- `forgejo_team`, `forgejo_user`: Standardize on ID-based resource lookups (fixes [#119](https://github.com/svalabs/terraform-provider-forgejo/issues/119))
+- `forgejo_team`, `forgejo_user`: Standardize on ID-based resource lookups (partially fixes [#119](https://github.com/svalabs/terraform-provider-forgejo/issues/119))
 - `forgejo_team`, `forgejo_team_member`: Correct examples in the documentation
 
 DEPENDENCIES:
@@ -255,8 +268,8 @@ DEPENDENCIES:
 
 FEATURES:
 
-- **New Resource**: `forgejo_team_member` ([documentation](docs/resources/team_member.md))
-- **New Data Source**: `forgejo_team_member` ([documentation](docs/data-sources/team_member.md))
+- **New Resource**: `forgejo_team_member` ([documentation](docs/resources/team_member.md)) (fixes [#94](https://github.com/svalabs/terraform-provider-forgejo/issues/94))
+- **New Data Source**: `forgejo_team_member` ([documentation](docs/data-sources/team_member.md)) (fixes [#94](https://github.com/svalabs/terraform-provider-forgejo/issues/94))
 
 ENHANCEMENTS:
 
@@ -313,7 +326,7 @@ FEATURES:
 ENHANCEMENTS:
 
 - Add nil-safety checks and standardize error messages across resources
-- Standardize on using `slice.IndexFunc()` for searching lists
+- Standardize on using `slices.IndexFunc()` for searching lists
 - Improve documentation
 
 BUG FIXES:
@@ -327,10 +340,6 @@ BUG FIXES:
 DEPENDENCIES:
 
 - Update to Go 1.24.13
-
-NEW CONTRIBUTORS 🎉:
-
-- [@kad-hollac1](https://github.com/kad-hollac1) — [#88: Add support for managing a team](https://github.com/svalabs/terraform-provider-forgejo/pull/88)
 
 ## 1.2.0 (February 8, 2026)
 
@@ -402,7 +411,7 @@ FEATURES:
 
 - **New Resource**: `forgejo_ssh_key` ([documentation](docs/resources/ssh_key.md))
 - **New Data Source**: `forgejo_ssh_key` ([documentation](docs/data-sources/ssh_key.md))
-- `forgejo_repository`: Implement resource import
+- `forgejo_repository`: Implement resource import (fixes [#57](https://github.com/svalabs/terraform-provider-forgejo/issues/57))
 
 ENHANCEMENTS:
 
