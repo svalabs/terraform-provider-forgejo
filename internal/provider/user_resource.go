@@ -121,8 +121,13 @@ func (m *userResourceModel) to(s *userResourceModel, o *forgejo.EditUserOption) 
 		o.Password = m.Password.ValueString()
 	}
 
+	if s == nil || !m.Password.Equal(s.Password) || !m.MustChangePassword.Equal(s.MustChangePassword) {
+		// Forgejo clears this flag when the user sets a new password. Do not
+		// set it again with an unrelated update.
+		o.MustChangePassword = m.MustChangePassword.ValueBoolPointer()
+	}
+
 	o.Description = m.Description.ValueStringPointer()
-	o.MustChangePassword = m.MustChangePassword.ValueBoolPointer()
 	o.Website = m.Website.ValueStringPointer()
 	o.Location = m.Location.ValueStringPointer()
 	o.Active = m.Active.ValueBoolPointer()

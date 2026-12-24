@@ -7,6 +7,7 @@ ENHANCEMENTS:
 BUG FIXES:
 
 - `provider`: Refuse `301` / `302` / `303` redirects of write requests with an actionable error naming the redirect target, instead of following them as body-less `GET` requests. This caused `405` errors on create ([#187](https://github.com/svalabs/terraform-provider-forgejo/issues/187)) and silent no-op updates reported as "inconsistent result after apply" ([#240](https://github.com/svalabs/terraform-provider-forgejo/issues/240)), e.g. with `host = "http://codeberg.org"`
+- `forgejo_user`: Do not ask the user for a new password again when an unrelated attribute is updated; `must_change_password` is now only sent when it or `password` changes
 
 ## 1.7.1 (December 23, 2026)
 
