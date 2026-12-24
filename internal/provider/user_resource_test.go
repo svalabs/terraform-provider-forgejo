@@ -1,15 +1,81 @@
 package provider_test
 
 import (
+	"fmt"
+	"os"
 	"regexp"
 	"testing"
 
+	"codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v4"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
+
+// Forgejo asks for a new password only one time. An update of another attribute
+// must not ask again after the user has set it.
+func TestAccUserResourceKeepsChangedPassword(t *testing.T) {
+	const newPassword = "chosen-by-the-user-1"
+	config := func(fullName string) string {
+		return providerConfig + fmt.Sprintf(`
+resource "forgejo_user" "test" {
+	login     = "tftest_password"
+	email     = "tftest_password@localhost.localdomain"
+	password  = "passw0rd"
+	full_name = "%s"
+}`, fullName)
+	}
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			// Create and Read testing
+			{
+				Config: config("Before"),
+			},
+			// Update and Read testing (after the user has set a new password)
+			{
+				PreConfig: func() {
+					client, err := forgejo.NewClient(forgejoTestHost, forgejo.SetToken(os.Getenv("FORGEJO_API_TOKEN")))
+					if err != nil {
+						t.Fatal(err)
+					}
+					_, err = client.AdminEditUser("tftest_password", forgejo.EditUserOption{
+						Password:           newPassword,
+						MustChangePassword: new(false),
+					})
+					if err != nil {
+						t.Fatal(err)
+					}
+				},
+				Config: config("After"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("forgejo_user.test", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: func(_ *terraform.State) error {
+					// Forgejo refuses this request while the user must set a new password.
+					client, err := forgejo.NewClient(forgejoTestHost, forgejo.SetBasicAuth("tftest_password", newPassword))
+					if err != nil {
+						return err
+					}
+					user, _, err := client.GetMyUserInfo()
+					if err != nil {
+						return fmt.Errorf("user cannot use the new password: %w", err)
+					}
+					if user.FullName != "After" {
+						return fmt.Errorf("full name is %q", user.FullName)
+					}
+					return nil
+				},
+			},
+		},
+	})
+}
 
 func TestAccUserResource(t *testing.T) {
 	resource.Test(t, resource.TestCase{
