@@ -1,3 +1,9 @@
+## Unreleased
+
+BUG FIXES:
+
+- `forgejo_user`: Do not ask the user for a new password again when an unrelated attribute is updated; `must_change_password` is now only sent when it or `password` changes
+
 ## 1.7.1 (December 23, 2026)
 
 ENHANCEMENTS:
