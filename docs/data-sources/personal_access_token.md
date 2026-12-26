@@ -48,5 +48,6 @@ data "forgejo_personal_access_token" "test_token" {
 ### Read-Only
 
 - `id` (Number) ID of the personal access token.
+- `repositories` (Set of String) Repositories the personal access token is limited to, in the format `owner/name`. Null if the token is not limited to specific repositories.
 - `scopes` (Set of String) Scopes of the personal access token.
 - `token_last_eight` (String) Last eight characters of the personal access token.
