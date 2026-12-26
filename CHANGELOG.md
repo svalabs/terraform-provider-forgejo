@@ -1,3 +1,13 @@
+## Unreleased
+
+ENHANCEMENTS:
+
+- `provider`: Warn when `host` uses plain `http://` for a non-loopback address, as credentials are sent unencrypted with every request
+
+BUG FIXES:
+
+- `provider`: Refuse `301` / `302` / `303` redirects of write requests with an actionable error naming the redirect target, instead of following them as body-less `GET` requests. This caused `405` errors on create ([#187](https://github.com/svalabs/terraform-provider-forgejo/issues/187)) and silent no-op updates reported as "inconsistent result after apply" ([#240](https://github.com/svalabs/terraform-provider-forgejo/issues/240)), e.g. with `host = "http://codeberg.org"`
+
 ## 1.7.1 (December 23, 2026)
 
 ENHANCEMENTS:
