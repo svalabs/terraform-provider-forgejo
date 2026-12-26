@@ -68,6 +68,6 @@ resource "forgejo_repository" "example_org" {
 ### Optional
 
 - `api_token` (String, Sensitive) Token for Forgejo API. May also be provided via FORGEJO_API_TOKEN environment variable.
-- `host` (String) URI for Forgejo API. May also be provided via FORGEJO_HOST environment variable.
+- `host` (String) URI for Forgejo API. May also be provided via FORGEJO_HOST environment variable. **Note**: Must not redirect API requests (e.g. from 'http://' to 'https://'); use the final URL instead. Plain 'http://' URLs to non-loopback hosts trigger a warning, as credentials would be sent unencrypted.
 - `password` (String, Sensitive) Password for Forgejo API. May also be provided via FORGEJO_PASSWORD environment variable.
 - `username` (String) Username for Forgejo API. May also be provided via FORGEJO_USERNAME environment variable.

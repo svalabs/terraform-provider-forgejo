@@ -51,8 +51,10 @@ for detailed usage examples and troubleshooting information.`,
 
 		Attributes: map[string]schema.Attribute{
 			"host": schema.StringAttribute{
-				Description: "URI for Forgejo API. May also be provided via FORGEJO_HOST environment variable.",
-				Optional:    true,
+				Description: "URI for Forgejo API. May also be provided via FORGEJO_HOST environment variable. " +
+					"**Note**: Must not redirect API requests (e.g. from 'http://' to 'https://'); use the final URL instead. " +
+					"Plain 'http://' URLs to non-loopback hosts trigger a warning, as credentials would be sent unencrypted.",
+				Optional: true,
 			},
 			"username": schema.StringAttribute{
 				Description: "Username for Forgejo API. May also be provided via FORGEJO_USERNAME environment variable.",
@@ -197,6 +199,17 @@ func (p *forgejoProvider) Configure(ctx context.Context, req provider.ConfigureR
 		return
 	}
 
+	// Warn about credentials being sent unencrypted over the network
+	if isInsecureHost(host) {
+		resp.Diagnostics.AddAttributeWarning(
+			path.Root("host"),
+			"Insecure Forgejo host",
+			"The Forgejo host '"+redactHost(host)+"' uses unencrypted HTTP, so the Forgejo username and password or API token "+
+				"are sent in cleartext with every request. "+
+				"Use an 'https://' URL in the host value or the FORGEJO_HOST environment variable instead.",
+		)
+	}
+
 	var (
 		client *forgejo.Client
 		err    error
@@ -210,7 +223,11 @@ func (p *forgejoProvider) Configure(ctx context.Context, req provider.ConfigureR
 			"forgejo_password": strings.Repeat("*", len(password)),
 		})
 
-		client, err = forgejo.NewClient(host, forgejo.SetBasicAuth(username, password))
+		client, err = forgejo.NewClient(
+			host,
+			forgejo.SetHTTPClient(newHTTPClient()),
+			forgejo.SetBasicAuth(username, password),
+		)
 	}
 	if token != "" {
 		tflog.Info(ctx, "Create Forgejo API client", map[string]any{
@@ -218,7 +235,11 @@ func (p *forgejoProvider) Configure(ctx context.Context, req provider.ConfigureR
 			"forgejo_api_token": strings.Repeat("*", len(token)),
 		})
 
-		client, err = forgejo.NewClient(host, forgejo.SetToken(token))
+		client, err = forgejo.NewClient(
+			host,
+			forgejo.SetHTTPClient(newHTTPClient()),
+			forgejo.SetToken(token),
+		)
 	}
 	if err != nil {
 		resp.Diagnostics.AddError(

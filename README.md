@@ -305,6 +305,29 @@ Extract the self-signed certificate from the Forgejo host and import it locally:
 echo quit | openssl s_client -showcerts -servername <<<forgejo_host>>> -connect <<<forgejo_host>>> > /etc/ssl/certs/cacert.pem
 ```
 
+### Error: the Forgejo host responded with a redirect
+
+In case of the following error message:
+
+```
+Error: Unable to create repository
+
+    Unknown error with nil response: Post
+    "https://codeberg.org/api/v1/user/repos": the Forgejo host responded with a
+    '302 Found' redirect to 'https://codeberg.org/api/v1/user/repos' ('POST'
+    request would be re-sent as 'GET' without its body); set the provider
+    'host' to the redirect target (e.g. 'https://codeberg.org') or the
+    FORGEJO_HOST environment variable accordingly
+```
+
+The configured `host` redirects API requests, typically from `http://` to `https://`. Go's HTTP client would follow such a redirect by re-sending write requests (`POST`, `PATCH`, `PUT`, `DELETE`) as `GET` requests without their body, so the provider refuses to follow it. Set `host` (or `FORGEJO_HOST`) to the redirect target shown in the error message:
+
+```terraform
+provider "forgejo" {
+  host = "https://codeberg.org"
+}
+```
+
 ### Error: token does not have at least one of required scope(s)
 
 In case of the following error message:
