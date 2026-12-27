@@ -1,6 +1,6 @@
 FROM registry.access.redhat.com/ubi9/ubi:latest
 
-ARG goversion=1.26.8
+ARG goversion=1.26.12
 
 RUN useradd --create-home vscode
 

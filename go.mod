@@ -1,6 +1,6 @@
 module github.com/svalabs/terraform-provider-forgejo
 
-go 1.26.8
+go 1.26.12
 
 require (
 	codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v4 v4.0.0
