@@ -27,3 +27,16 @@ resource "forgejo_personal_access_token" "test_token" {
     "read:repository"
   ]
 }
+
+# Limited to specific repositories
+resource "forgejo_repository" "test_repo" {
+  owner = forgejo_user.test_user.login
+  name  = "test_repo"
+}
+
+resource "forgejo_personal_access_token" "test_repo_token" {
+  user         = forgejo_user.test_user.login
+  name         = "test repo token"
+  scopes       = ["read:repository"]
+  repositories = [forgejo_repository.test_repo.full_name]
+}

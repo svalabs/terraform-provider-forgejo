@@ -34,6 +34,7 @@ type personalAccessTokenDataSourceModel struct {
 	Name           types.String `tfsdk:"name"`
 	TokenLastEight types.String `tfsdk:"token_last_eight"`
 	Scopes         types.Set    `tfsdk:"scopes"`
+	Repositories   types.Set    `tfsdk:"repositories"`
 }
 
 // Metadata returns the data source type name.
@@ -67,6 +68,11 @@ func (d *personalAccessTokenDataSource) Schema(_ context.Context, _ datasource.S
 				Description: "Scopes of the personal access token.",
 				Computed:    true,
 				ElementType: types.StringType,
+			},
+			"repositories": schema.SetAttribute{
+				MarkdownDescription: "Repositories the personal access token is limited to, in the format `owner/name`. Null if the token is not limited to specific repositories.",
+				Computed:            true,
+				ElementType:         types.StringType,
 			},
 		},
 	}
@@ -123,6 +129,18 @@ func (d *personalAccessTokenDataSource) Read(ctx context.Context, req datasource
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
+	}
+	data.Repositories = types.SetNull(types.StringType)
+	if token.Repositories != nil {
+		repositories := make([]string, 0, len(token.Repositories))
+		for _, r := range token.Repositories {
+			repositories = append(repositories, r.FullName)
+		}
+		data.Repositories, diags = types.SetValueFrom(ctx, types.StringType, repositories)
+		resp.Diagnostics.Append(diags...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
 	}
 
 	// Save data into Terraform state

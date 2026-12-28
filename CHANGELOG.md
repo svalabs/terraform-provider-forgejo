@@ -3,6 +3,7 @@
 ENHANCEMENTS:
 
 - `provider`: Warn when `host` uses plain `http://` for a non-loopback address, as credentials are sent unencrypted with every request
+- `forgejo_personal_access_token`: Add optional `repositories` argument to limit a token to specific repositories (requires Forgejo >= 15), and expose it in the data source (fixes [#239](https://github.com/svalabs/terraform-provider-forgejo/issues/239))
 
 BUG FIXES:
 
@@ -50,7 +51,7 @@ DEPENDENCIES:
 - Update to Go 1.26.8
 - Bump docker/setup-compose-action from 2.3.0 to 2.4.0
 - Bump github/codeql-action from 4.38.0 to 4.38.3
-- Bump the latest Terraform in the CI test matrix from 1.15.* to 1.16.* and the latest OpenTofu from 1.12.* to 1.13.*
+- Bump the latest Terraform in the CI test matrix from 1.15.*to 1.16.* and the latest OpenTofu from 1.12.*to 1.13.*
 
 NEW CONTRIBUTORS 🎉:
 

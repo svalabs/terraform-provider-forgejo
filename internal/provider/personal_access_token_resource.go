@@ -3,10 +3,13 @@ package provider
 import (
 	"context"
 	"fmt"
+	"regexp"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
@@ -22,8 +25,9 @@ import (
 
 // Ensure the implementation satisfies the expected interfaces.
 var (
-	_ resource.Resource              = &personalAccessTokenResource{}
-	_ resource.ResourceWithConfigure = &personalAccessTokenResource{}
+	_ resource.Resource               = &personalAccessTokenResource{}
+	_ resource.ResourceWithConfigure  = &personalAccessTokenResource{}
+	_ resource.ResourceWithModifyPlan = &personalAccessTokenResource{}
 )
 
 // personalAccessTokenResource is the resource implementation.
@@ -40,6 +44,7 @@ type personalAccessTokenResourceModel struct {
 	Token          types.String `tfsdk:"token"`
 	TokenLastEight types.String `tfsdk:"token_last_eight"`
 	Scopes         types.Set    `tfsdk:"scopes"`
+	Repositories   types.Set    `tfsdk:"repositories"`
 }
 
 // from is a helper function to load an API struct into Terraform data model.
@@ -55,6 +60,8 @@ func (m *personalAccessTokenResourceModel) from(ctx context.Context, t *forgejo.
 	var d diag.Diagnostics
 	m.Scopes, d = types.SetValueFrom(ctx, types.StringType, t.Scopes)
 	diags.Append(d...)
+
+	// Repositories is omitted here, to maintain the user's configuration casing
 
 	// Token intentionally omitted (API only returns it once during initial creation)
 
@@ -74,6 +81,23 @@ func (m *personalAccessTokenResourceModel) to(ctx context.Context, o *forgejo.Cr
 	diags.Append(d...)
 
 	o.Scopes = scopes
+
+	// Omitted unless configured, as the token is then not limited to specific repositories
+	if m.Repositories.IsNull() {
+		return diags
+	}
+
+	var repositories []string
+	d = m.Repositories.ElementsAs(ctx, &repositories, false)
+	diags.Append(d...)
+
+	for _, r := range repositories {
+		owner, name, _ := strings.Cut(r, "/")
+		o.Repositories = append(o.Repositories, forgejo.RepoTargetOption{
+			Owner: owner,
+			Name:  name,
+		})
+	}
 
 	return diags
 }
@@ -149,6 +173,24 @@ func (r *personalAccessTokenResource) Schema(_ context.Context, _ resource.Schem
 					),
 				},
 			},
+			"repositories": schema.SetAttribute{
+				MarkdownDescription: "Repositories the personal access token is limited to, in the format `owner/name`. Public repositories remain readable. Can only be combined with the `read:repository`, `write:repository`, `read:issue` and `write:issue` scopes. Requires Forgejo 15 or later. If omitted, the token can access all repositories the user can access. Changing this forces a new resource to be created.",
+				Optional:            true,
+				ElementType:         types.StringType,
+				PlanModifiers: []planmodifier.Set{
+					setplanmodifier.RequiresReplace(),
+				},
+				Validators: []validator.Set{
+					// Forgejo does not limit the token if the list is empty
+					setvalidator.SizeAtLeast(1),
+					setvalidator.ValueStringsAre(
+						stringvalidator.RegexMatches(
+							regexp.MustCompile("^[^/]+/[^/]+$"),
+							"must be in the format 'owner/name'",
+						),
+					),
+				},
+			},
 			"id": schema.Int64Attribute{
 				Description: "Numeric identifier of the personal access token.",
 				Computed:    true,
@@ -198,6 +240,32 @@ func (r *personalAccessTokenResource) Configure(_ context.Context, req resource.
 	r.client = client
 }
 
+// ModifyPlan reports servers that can not limit tokens to repositories. They ignore the
+// repositories and would create an unlimited token, after deleting the one it replaces.
+func (r *personalAccessTokenResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	// Nothing to check if the resource is destroyed or the provider has not been configured.
+	if req.Plan.Raw.IsNull() || r.client == nil {
+		return
+	}
+
+	var repositories types.Set
+
+	diags := req.Plan.GetAttribute(ctx, path.Root("repositories"), &repositories)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() || repositories.IsNull() {
+		return
+	}
+
+	err := r.client.CheckServerVersionConstraint(">= 15.0.0")
+	if err != nil {
+		resp.Diagnostics.AddAttributeError(
+			path.Root("repositories"),
+			"Unable to limit personal access token to repositories",
+			fmt.Sprintf("Forgejo 15 or later is required: %s", err),
+		)
+	}
+}
+
 // Create creates the resource and sets the initial Terraform state.
 func (r *personalAccessTokenResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	defer un(trace(ctx, "Create personal access token resource"))
@@ -212,9 +280,10 @@ func (r *personalAccessTokenResource) Create(ctx context.Context, req resource.C
 	}
 
 	tflog.Info(ctx, "Create personal access token", map[string]any{
-		"user":   data.User.ValueString(),
-		"name":   data.Name.ValueString(),
-		"scopes": data.Scopes,
+		"user":         data.User.ValueString(),
+		"name":         data.Name.ValueString(),
+		"scopes":       data.Scopes,
+		"repositories": data.Repositories,
 	})
 
 	// Generate API request body from plan
